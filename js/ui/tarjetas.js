@@ -375,7 +375,7 @@ export function tarjetaContactos(canales, { soloBienestar = false, onInfo, onAcc
     fila('persona', 'Tu asesor de acompañamiento integral', 'Te orienta y acompaña durante tus estudios.', verInfo('asesor')),
     soloBienestar
       ? fila('corazon', 'Centro de Atención Psicológica', 'Gratuito y confidencial para estudiantes activos.', verInfo('bienestar', 'Cómo pedir una cita'))
-      : fila('persona', 'Tu director o coordinador de carrera', 'Para decisiones sobre tu plan de estudios y autorizaciones.', verInfo('asesor-vs-director', '¿A quién escribo?')),
+      : fila('persona', 'Tu director de programa', 'Para decisiones sobre tu plan de estudios y autorizaciones.', verInfo('asesor-vs-director', '¿A quién escribo?')),
   ];
   const canalesUC = soloBienestar || !canales ? [] : [
     fila('mensaje', 'WhatsApp del Centro de Atención', canales.whatsapp.texto, externo(canales.whatsapp.enlace, 'Escribir')),

@@ -57,8 +57,9 @@ export const RegistroSolicitudes = {
   },
 
   /** Lo usa el panel de dirección: confirmar, proponer otro horario o marcar como atendida. */
-  actualizar(id, cambios) {
-    const lista = leer().map((s) => (s.id === id ? { ...s, ...cambios, vistaPorEstudiante: false, actualizada: new Date().toISOString() } : s));
+  actualizar(id, cambios, { avisarEstudiante = true } = {}) {
+    // Un cambio interno (por ejemplo, a quién se asigna) no genera aviso para el estudiante.
+    const lista = leer().map((s) => (s.id === id ? { ...s, ...cambios, ...(avisarEstudiante ? { vistaPorEstudiante: false, actualizada: new Date().toISOString() } : {}) } : s));
     guardar(lista);
     return lista.find((s) => s.id === id) ?? null;
   },

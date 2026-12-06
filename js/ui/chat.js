@@ -1,7 +1,7 @@
 // Chat: muestra mensajes y respuestas en bloques. No sabe de dónde viene la respuesta
 // (plantillas locales hoy, agentes de n8n mañana): solo dibuja la forma común de Respuesta.
 
-import { h, icono, limpiar, avatarAgente, contarCifras, movimientoReducido } from './dom.js';
+import { h, icono, limpiar, avatarAgente, contarCifras, movimientoReducido, mosaico } from './dom.js';
 import { hora, normalizar } from '../motor/formato.js';
 import { textosDe } from '../asistente/asistente.js';
 import { CATALOGO } from '../asistente/catalogo.js';
@@ -137,8 +137,11 @@ export class Chat {
   /** Portada de la conversación: saludo y temas con los que puede ayudar. */
   bienvenida({ saludo, nombre, subtitulo }) {
     limpiar(this.historial).append(h('div', { class: 'bienvenida' },
-      h('h1', { class: 'titular' }, h('span', { class: 'bloque' }, `¡${saludo},`), ' ', h('span', { class: 'bloque' }, `${nombre}!`)),
-      h('p', { class: 'bienvenida__sub' }, subtitulo),
+      h('div', { class: 'bienvenida__cabecera' },
+        h('div', {},
+          h('h1', { class: 'titular' }, h('span', { class: 'bloque' }, `¡${saludo},`), ' ', h('span', { class: 'bloque' }, `${nombre}!`)),
+          h('p', { class: 'bienvenida__sub' }, subtitulo)),
+        mosaico({ columnas: 6, filas: 3, semilla: nombre.length * 13, colores: ['#5A00AA', '#9169FF', '#B9E1FF', '#FAAAFA'], vacio: 0.45, clase: 'mosaico bienvenida__mosaico' })),
       h('div', { class: 'bienvenida__temas' },
         h('span', { class: 'bienvenida__rotulo' }, 'Puedo ayudarte con'),
         h('div', { class: 'accesos' }, CATALOGO.map((c) => h('button', {

@@ -17,6 +17,7 @@ import { dibujarDireccion } from './ui/direccion.js';
 import { sonar } from './ui/sonidos.js';
 import { alertasDe } from './motor/alertas.js';
 import { RegistroSolicitudes } from './servicio/solicitudes.js';
+import { Comunicados } from './servicio/comunicados.js';
 import { saludoDelDia, fechaLarga } from './motor/formato.js';
 
 const fuente = new FuenteMock();
@@ -24,17 +25,37 @@ const servicio = new ServicioAcademico(fuente);
 const asistente = new AsistenteLocal(servicio);
 
 const CLAVE_SESION = 'aa.sesion'; // en producción: cookie de sesión del servidor, nunca datos en el navegador
+const CLAVE_DIRECCION = 'aa.direccion.sesion'; // perfil de prueba de dirección (en producción: rol validado en el servidor)
+const sesionDireccion = () => { try { return JSON.parse(sessionStorage.getItem(CLAVE_DIRECCION) ?? 'null'); } catch { return null; } };
 const raiz = document.getElementById('app');
 const PAUSA_ESCRIBIENDO_MS = 450;
 
 async function iniciar() {
-  // Panel de dirección de programa (y vista para la jefatura): cifras SIMULADAS y la bandeja de citas y solicitudes.
+  window.scrollTo(0, 0);
+  const cuentas = await fuente.cuentas();
+  const ingresar = (rol) => dibujarIngreso(raiz, { cuentas, onIngresar: entrar, onIngresarDireccion: entrarDireccion, rol });
+  // Panel de dirección de programa: necesita su propio inicio de sesión (perfil de prueba).
   if (location.hash === '#direccion' || location.hash === '#indicadores') {
-    return dibujarDireccion(raiz, { volver: () => { history.replaceState(null, '', location.pathname); iniciar(); } });
+    const sesion = sesionDireccion();
+    if (!sesion) return ingresar('direccion');
+    return dibujarDireccion(raiz, { sesion, salir: salirDireccion });
   }
   const codigo = sessionStorage.getItem(CLAVE_SESION);
   if (codigo) return entrar(codigo);
-  dibujarIngreso(raiz, { cuentas: await fuente.cuentas(), onIngresar: entrar });
+  if (sesionDireccion()) { location.hash = '#direccion'; return; }
+  ingresar('estudiante');
+}
+
+function entrarDireccion(sesion) {
+  sessionStorage.setItem(CLAVE_DIRECCION, JSON.stringify(sesion));
+  if (location.hash === '#direccion') iniciar();
+  else location.hash = '#direccion';
+}
+
+function salirDireccion() {
+  sessionStorage.removeItem(CLAVE_DIRECCION);
+  history.replaceState(null, '', location.pathname);
+  iniciar();
 }
 
 async function entrar(codigo) {
@@ -145,7 +166,7 @@ async function entrar(codigo) {
   // ---- Avisos (campana) ----
   const alertas = alertasDe(ficha);
   const vistos = new Set(JSON.parse(sessionStorage.getItem(`aa.${codigo}.avisos`) ?? '[]'));
-  const TIPO_AVISO = { atencion: 'Para reforzar', entrega: 'Esta semana', nota: 'Nueva nota', solicitud: 'Respuesta' };
+  const TIPO_AVISO = { atencion: 'Para reforzar', entrega: 'Esta semana', nota: 'Nueva nota', solicitud: 'Respuesta', comunicado: 'Aviso de tu dirección' };
 
   function avisosActuales() {
     const respuestas = RegistroSolicitudes.delEstudiante(codigo).filter((s) => !s.vistaPorEstudiante).map((s) => ({
@@ -154,7 +175,10 @@ async function entrar(codigo) {
       texto: s.respuesta ? s.respuesta : (s.fechaTexto ? `${s.fechaTexto}, ${s.hora}` : s.motivo),
       accion: { accion: 'mis-solicitudes', etiqueta: '¿Cómo van mis solicitudes?' },
     }));
-    return [...respuestas, ...alertas];
+    const comunicados = Comunicados.paraCarrera(e.programa).map((a) => ({
+      id: `com-${a.id}`, tipo: 'comunicado', titulo: a.titulo, texto: a.texto, autor: a.autor,
+    }));
+    return [...comunicados, ...respuestas, ...alertas];
   }
   function pintarAvisos() {
     const lista = avisosActuales();
@@ -167,8 +191,8 @@ async function entrar(codigo) {
       h('p', { class: 'avisos__titulo' }, 'Tus avisos'),
       lista.length
         ? h('ul', { class: 'avisos__lista' }, lista.map((a) => h('li', {},
-          h('button', { class: `aviso-item aviso-item--${a.tipo}${a.baja ? ' aviso-item--baja' : ''}${vistos.has(a.id) ? '' : ' is-nuevo'}`, type: 'button', onclick: () => { alternarAvisos(false); chat.acciones.enviar(a.accion); } },
-            h('span', { class: 'aviso-item__tipo' }, TIPO_AVISO[a.tipo]),
+          h(a.accion ? 'button' : 'div', { class: `aviso-item aviso-item--${a.tipo}${a.baja ? ' aviso-item--baja' : ''}${vistos.has(a.id) ? '' : ' is-nuevo'}`, type: a.accion ? 'button' : null, onclick: a.accion ? () => { alternarAvisos(false); chat.acciones.enviar(a.accion); } : null },
+            h('span', { class: 'aviso-item__tipo' }, a.autor ? `${TIPO_AVISO[a.tipo]} · ${a.autor}` : TIPO_AVISO[a.tipo]),
             h('strong', { class: 'aviso-item__titulo' }, a.titulo),
             h('span', { class: 'aviso-item__texto' }, a.texto)))))
         : h('p', { class: 'avisos__vacio' }, 'No tienes avisos por ahora.'));
@@ -189,8 +213,8 @@ async function entrar(codigo) {
   document.addEventListener('click', (ev) => { if (!listaAvisos.hidden && !ev.target.closest('.campana__zona')) alternarAvisos(false); });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !listaAvisos.hidden) { alternarAvisos(false); botonCampana.focus(); } });
   // Si en otra pestaña la dirección responde una solicitud, el aviso llega sin consultar a nadie (evento del navegador).
-  window.addEventListener('storage', (ev) => { if (ev.key === 'aa.solicitudes' && document.body.contains(app)) { if (pintarAvisos()) { sonar('aviso'); chat.animarAvatar('alerta'); } } });
-  if (pintarAvisos() && alertas.some((a) => a.tipo === 'atencion' || a.baja)) {
+  window.addEventListener('storage', (ev) => { if ((ev.key === 'aa.solicitudes' || ev.key === 'aa.comunicados') && document.body.contains(app)) { if (pintarAvisos()) { sonar('aviso'); chat.animarAvatar('alerta'); } } });
+  if (pintarAvisos() && avisosActuales().some((a) => !vistos.has(a.id) && (a.tipo === 'atencion' || a.baja || a.tipo === 'comunicado'))) {
     // Un aviso suave al entrar: la campana se mueve y el avatar llama la atención (sonido solo si está activado).
     setTimeout(() => { botonCampana.classList.add('is-sonando'); chat.animarAvatar('alerta'); sonar('aviso'); }, 700);
     setTimeout(() => botonCampana.classList.remove('is-sonando'), 2200);

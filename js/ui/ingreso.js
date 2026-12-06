@@ -1,44 +1,103 @@
 // Pantalla de ingreso. En el prototipo, «Google» es SIMULADO: no hay conexión con Google.
 // En producción, el botón lleva a Google y el servidor valida el token (dominio continental.edu.pe).
 
-import { h, icono, limpiar, logoGoogle } from './dom.js';
+import { h, icono, limpiar, logoGoogle, mosaico } from './dom.js';
+import { PROGRAMAS } from '../datos/mock/programas.js';
 import { esCorreoInstitucional, codigoDesdeCorreo } from '../servicio/identidad.js';
 import { PARAMETROS } from '../motor/parametros.js';
 import { nota } from '../motor/formato.js';
 
-export function dibujarIngreso(raiz, { cuentas, onIngresar }) {
+const CARGO = 'Director(a) de programa';
+
+const CONTENIDO = {
+  estudiante: {
+    titulo: ['Tu asistente', 'académico'],
+    texto: 'Consulta tus notas, descubre qué cursos conviene reforzar, estudia con ayuda del sílabo y pide una cita cuando lo necesites.',
+    lista: [['notas', 'Tus notas y promedio, por unidad'], ['recomendaciones', 'Estudia con el asistente, tema por tema'], ['calendario', 'Lo que vence esta semana'], ['video', 'Citas por Google Meet con tu docente o tu dirección'], ['info', 'Dudas académicas con la fuente citada']],
+    escena: [['usuario', '¿Qué tengo esta semana?'], ['asistente', 'Foro formativo de la Unidad 4 · vence el domingo'], ['usuario', 'Ayúdame a estudiar Matemática']],
+  },
+  direccion: {
+    titulo: ['Panel de', 'dirección'],
+    texto: 'Para directores de programa: mira qué consultan tus estudiantes, atiende sus citas y solicitudes y envíales avisos.',
+    lista: [['bandeja', 'Citas y solicitudes de tu carrera'], ['calendario', 'Agenda de citas por Google Meet'], ['panel', 'Qué consultan, sin datos personales'], ['campana', 'Avisos para tus estudiantes'], ['mensaje', 'Chat en vivo (próximamente)']],
+    escena: [['asistente', 'CIT-0003 · Cita pendiente de confirmación'], ['usuario', 'Confirmar y crear Meet'], ['asistente', 'Aviso enviado a tu carrera']],
+  },
+};
+
+/**
+ * @param {HTMLElement} raiz
+ * @param {{ cuentas: Array, onIngresar: (codigo: string) => void, onIngresarDireccion: (sesion: {cargo: string, carrera: string}) => void, rol?: 'estudiante'|'direccion' }} o
+ */
+export function dibujarIngreso(raiz, { cuentas, onIngresar, onIngresarDireccion, rol = 'estudiante' }) {
+  const marca = h('section', { class: 'ingreso__marca' });
+  const acceso = h('div', { class: 'ingreso__caja' });
+  const pestanas = h('div', { class: 'roles', role: 'tablist', 'aria-label': '¿Cómo quieres ingresar?' });
+
   limpiar(raiz).append(h('main', { class: 'ingreso' },
-    h('section', { class: 'ingreso__marca' },
+    marca,
+    h('section', { class: 'ingreso__acceso' }, h('div', { class: 'ingreso__columna' }, pestanas, acceso))));
+  pintar();
+
+  function pintar() {
+    const c = CONTENIDO[rol];
+    limpiar(marca).append(
+      mosaico({ columnas: 7, filas: 5, semilla: rol === 'estudiante' ? 11 : 29, clase: 'mosaico ingreso__mosaico' }),
       h('img', { class: 'ingreso__logo', src: 'img/logo-uc-blanco.svg', alt: 'Universidad Continental', width: 232, height: 30 }),
       h('div', { class: 'ingreso__mensaje' },
         h('p', { class: 'antetitulo' }, 'Modalidad A Distancia'),
-        h('h1', { class: 'titular titular--xl' }, h('span', { class: 'bloque' }, 'Tu asistente'), h('br'), h('span', { class: 'bloque' }, 'académico')),
-        h('p', { class: 'ingreso__texto' }, 'Consulta tus notas, descubre qué cursos conviene reforzar y recibe recomendaciones de estudio basadas en el sílabo, cuando lo necesites.'),
-        h('ul', { class: 'ingreso__lista' },
-          [['notas', 'Tus notas y promedio, por unidad'], ['reforzar', 'Cursos en los que conviene reforzar'], ['recomendaciones', 'Recomendaciones según el sílabo'], ['info', 'Dudas académicas con la fuente citada'], ['correo', 'Tu reporte en tu correo institucional']]
-            .map(([i, t]) => h('li', {}, h('span', { class: 'ingreso__icono' }, icono(i)), t)))),
-      h('p', { class: 'ingreso__pie' }, '© Universidad Continental · Prototipo con datos ficticios')),
-    h('section', { class: 'ingreso__acceso' },
-      h('div', { class: 'ingreso__caja' },
-        h('span', { class: 'etiqueta etiqueta--neutra' }, 'Acceso estudiantes'),
-        h('h2', { class: 'titular titular--l' }, 'Inicia sesión'),
-        h('p', {}, 'Usa tu cuenta institucional para consultar tus notas y recomendaciones.'),
-        h('button', { class: 'boton boton--google', type: 'button', onclick: () => abrirGoogleSimulado(cuentas, onIngresar) }, logoGoogle(), 'Iniciar sesión con Google'),
-        h('p', { class: 'nota-al-pie centrado' }, 'Solo cuentas @continental.edu.pe'),
-        h('div', { class: 'separador' }, h('span', {}, 'o elige un estudiante de prueba')),
-        h('ul', { class: 'cuentas cuentas--prueba', 'aria-label': 'Estudiantes de prueba' }, cuentas.map((c) => h('li', {},
-          h('button', { class: `cuenta${c.demo ? ' cuenta--sugerida' : ''}`, type: 'button', onclick: () => onIngresar(c.codigo) },
-            h('span', { class: 'cuenta__inicial', 'aria-hidden': 'true' }, c.nombre[0]),
-            h('span', { class: 'cuenta__texto' },
-              h('strong', {}, `${c.nombre} ${c.apellidos}`, c.demo ? h('span', { class: 'etiqueta etiqueta--va-bien cuenta__marca' }, 'Sugerido') : null),
-              h('small', {}, c.caso || c.programa)),
-            icono('chevron', 'icono icono--s cuenta__flecha'))))),
-        h('p', { class: 'nota-al-pie centrado' }, 'Todos los estudiantes, códigos y notas son ficticios.'),
-        h('p', { class: 'privacidad' },
-          'Al ingresar, tus datos académicos se usan solo para darte esta orientación, según la Ley 29733. ',
-          h('button', { class: 'enlace', type: 'button', onclick: abrirPrivacidad }, 'Ver aviso de privacidad')),
-        h('p', { class: 'nota-al-pie centrado ingreso__jefatura' },
-          h('a', { class: 'enlace', href: '#direccion' }, icono('panel', 'icono icono--s'), 'Ingresar como director de programa (prueba)'))))));
+        h('h1', { class: 'titular titular--xl' }, h('span', { class: 'bloque' }, c.titulo[0]), h('br'), h('span', { class: 'bloque' }, c.titulo[1])),
+        h('p', { class: 'ingreso__texto' }, c.texto),
+        h('ul', { class: 'ingreso__lista' }, c.lista.map(([i, t]) => h('li', {}, h('span', { class: 'ingreso__icono' }, icono(i)), t)))),
+      h('div', { class: 'ingreso__escena', 'aria-hidden': 'true' }, c.escena.map(([quien, texto]) => h('span', { class: `escena__burbuja escena__burbuja--${quien}` }, texto))),
+      h('p', { class: 'ingreso__pie' }, '© Universidad Continental · Prototipo con datos ficticios'));
+
+    pestanas.replaceChildren(...[['estudiante', 'persona', 'Soy estudiante'], ['direccion', 'panel', 'Soy director(a) de programa']].map(([id, ic, texto]) => h('button', {
+      class: `rol${rol === id ? ' is-activo' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(rol === id),
+      onclick: () => { if (rol !== id) { rol = id; pintar(); } },
+    }, icono(ic, 'icono icono--s'), texto)));
+
+    limpiar(acceso).append(...(rol === 'estudiante' ? accesoEstudiante() : accesoDireccion()));
+  }
+
+  function accesoEstudiante() {
+    return [
+      h('span', { class: 'etiqueta etiqueta--neutra' }, 'Acceso estudiantes'),
+      h('h2', { class: 'titular titular--l' }, 'Inicia sesión'),
+      h('p', {}, 'Usa tu cuenta institucional para consultar tus notas y recomendaciones.'),
+      h('button', { class: 'boton boton--google', type: 'button', onclick: () => abrirGoogleSimulado(cuentas, onIngresar) }, logoGoogle(), 'Iniciar sesión con Google'),
+      h('p', { class: 'nota-al-pie centrado' }, 'Solo cuentas @continental.edu.pe'),
+      h('p', { class: 'aviso' }, 'Demostración: al pulsar el botón eliges uno de los estudiantes de prueba. Todos los estudiantes, códigos y notas son ficticios.'),
+      h('p', { class: 'privacidad' },
+        'Al ingresar, tus datos académicos se usan solo para darte esta orientación, según la Ley 29733. ',
+        h('button', { class: 'enlace', type: 'button', onclick: abrirPrivacidad }, 'Ver aviso de privacidad')),
+    ];
+  }
+
+  function accesoDireccion() {
+    const carrera = h('select', { class: 'formulario__select', id: 'carrera-prueba' },
+      PROGRAMAS.map((p) => h('option', { value: p, selected: p === 'Ingeniería Empresarial' }, p)),
+      h('option', { value: '' }, 'Jefatura: todas las carreras'));
+    const entrar = h('button', { class: 'boton boton--primario', type: 'button', onclick: () => onIngresarDireccion({ cargo: carrera.value ? CARGO : 'Jefatura académica', carrera: carrera.value }) }, 'Entrar al panel', icono('chevron', 'icono icono--s'));
+    return [
+      h('span', { class: 'etiqueta etiqueta--demo' }, 'Acceso dirección de programa'),
+      h('h2', { class: 'titular titular--l' }, 'Panel de dirección'),
+      h('p', {}, 'Cada director de programa ve solo su carrera. La jefatura ve todas.'),
+      h('button', { class: 'boton boton--google', type: 'button', onclick: () => abrirGoogleDireccion(() => entrar.click()) }, logoGoogle(), 'Iniciar sesión con Google'),
+      h('p', { class: 'nota-al-pie centrado' }, 'Cuenta @continental.edu.pe con rol de director de programa'),
+      h('div', { class: 'separador' }, h('span', {}, 'o entra con un perfil de prueba')),
+      h('label', { class: 'campo-etiqueta', for: 'carrera-prueba' }, 'Carrera'), carrera,
+      entrar,
+      h('p', { class: 'nota-al-pie centrado' }, 'Perfil de prueba: no hay nombres reales de directores.'),
+    ];
+  }
+}
+
+/** Google simulado para la dirección: explica cómo será el acceso real y entra con el perfil elegido. */
+function abrirGoogleDireccion(continuar) {
+  const d = dialogo('Acceso de dirección (simulado)',
+    h('p', { class: 'aviso' }, 'Simulación: no se conecta con Google. En la versión real, Google confirma la identidad y el servidor revisa que la cuenta tenga el rol de director de programa de esa carrera.'),
+    h('p', {}, 'Para la demostración se usa la carrera elegida en la pantalla de ingreso.'),
+    h('button', { class: 'boton boton--primario', type: 'button', onclick: () => { d.close(); continuar(); } }, 'Continuar'));
 }
 
 function dialogo(titulo, ...contenido) {
@@ -71,7 +130,7 @@ function abrirGoogleSimulado(cuentas, onIngresar) {
   const d = dialogo('Elige una cuenta',
     h('p', { class: 'aviso' }, 'Simulación: en el prototipo no se conecta con Google. En la versión real, Google confirma tu identidad y el servidor valida el dominio.'),
     h('ul', { class: 'cuentas' },
-      cuentas.map((c) => cuenta(`${c.nombre} ${c.apellidos}`, c.correo, c.programa)),
+      cuentas.map((c) => cuenta(`${c.nombre} ${c.apellidos}${c.demo ? ' · sugerido' : ''}`, c.correo, c.caso || c.programa)),
       cuenta('Cuenta personal (ejemplo)', 'invitado.prueba@gmail.com')),
     error);
 }

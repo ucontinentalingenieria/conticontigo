@@ -141,3 +141,33 @@ export function logoGoogle() {
   }
   return svg;
 }
+
+/**
+ * Mosaico decorativo de cuadrados con los colores de la marca (recto y plano: sin degradados ni sombras).
+ * Siempre igual para la misma «semilla». Los cuadrados aparecen uno tras otro y algunos «respiran».
+ * @param {{ columnas?: number, filas?: number, semilla?: number, colores?: string[], vacio?: number, clase?: string }} o
+ */
+export function mosaico({ columnas = 6, filas = 4, semilla = 7, colores = ['#5A00AA', '#9169FF', '#B9E1FF', '#FAAAFA', '#FFFFFF'], vacio = 0.35, clase = 'mosaico' } = {}) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${columnas * 10} ${filas * 10}`);
+  svg.setAttribute('class', clase);
+  svg.setAttribute('aria-hidden', 'true');
+  let s = semilla;
+  const azar = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  let n = 0;
+  for (let f = 0; f < filas; f++) {
+    for (let c = 0; c < columnas; c++) {
+      if (azar() < vacio) continue;
+      const r = document.createElementNS(SVG, 'rect');
+      r.setAttribute('x', c * 10 + 1);
+      r.setAttribute('y', f * 10 + 1);
+      r.setAttribute('width', 8);
+      r.setAttribute('height', 8);
+      r.setAttribute('fill', colores[Math.floor(azar() * colores.length)]);
+      r.setAttribute('class', azar() < 0.18 ? 'mosaico__pieza mosaico__pieza--viva' : 'mosaico__pieza');
+      r.style.animationDelay = `${(n++ * 0.035).toFixed(3)}s`;
+      svg.append(r);
+    }
+  }
+  return svg;
+}
